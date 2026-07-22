@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Naadan Pothichoru — Kozhichena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Special+Elite&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+
+  /* ===================== TOKENS ===================== */
+  :root{
+    --paper:      #EFE3C6;   /* kraft parcel paper           */
+    --paper-deep: #E4D5AE;   /* slightly deeper paper band    */
+    --card:       #FAF3DE;   /* ticket / tag card paper       */
+    --ink:        #2A1D11;   /* stamped ink                   */
+    --ink-soft:   #6B5A42;
+    --stamp-red:  #AC3226;   /* rubber-stamp red              */
+    --twine:      #A9781F;   /* twine / string gold-brown     */
+    --leaf:       #3E6B47;   /* used sparingly: veg mark only */
+    --shadow: 0 10px 24px -12px rgba(42,29,17,.35);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Mukta',sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+  }
+  h1,h2,h3{font-family:'Rozha One',serif;font-weight:400;margin:0 0 .4em;line-height:1.15;}
+  p{margin:0 0 1em;}
+  a{color:inherit;text-decoration:none;}
+  ul{list-style:none;margin:0;padding:0;}
+  section{padding:clamp(46px,8vw,88px) 20px;}
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  a:focus-visible,button:focus-visible{outline:3px solid var(--twine);outline-offset:3px;}
+
+  /* paper grain, purely decorative */
+  .grain{
+    position:fixed;inset:0;z-index:3;pointer-events:none;
+    opacity:.05;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .eyebrow{
+    display:inline-block;font-family:'Special Elite',monospace;
+    font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--stamp-red);margin-bottom:.9em;
+  }
+
+  /* ---- stamped ticket buttons (not pills) ---- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5em;
+    padding:.8em 1.5em;
+    font-family:'Special Elite',monospace;
+    font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;
+    border:2px solid var(--ink);border-radius:3px;
+    background:transparent;color:var(--ink);
+    transform:rotate(-1deg);
+    transition:transform .15s ease, box-shadow .15s ease;
+    cursor:pointer;
+  }
+  .btn:hover{transform:rotate(0deg) translateY(-2px);}
+  .btn-solid{background:var(--stamp-red);border-color:var(--stamp-red);color:var(--card);}
+  .btn-solid:hover{box-shadow:0 10px 20px -10px rgba(172,50,38,.55);}
+
+  /* ===================== NAV ===================== */
+  .nav{
+    position:sticky;top:0;z-index:40;
+    background:var(--paper);
+    border-bottom:2px dashed rgba(42,29,17,.3);
+  }
+  .nav-inner{
+    max-width:1080px;margin:0 auto;padding:14px 20px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-family:'Rozha One',serif;font-size:1.15rem;}
+  .brand-dot{width:11px;height:11px;border-radius:50%;background:var(--stamp-red);flex:none;}
+  .nav-links{display:none;gap:26px;font-family:'Special Elite',monospace;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;}
+  .nav-links a{opacity:.75;}
+  .nav-links a:hover{opacity:1;}
+  .nav .btn{padding:.55em 1.1em;font-size:.72rem;}
+  @media(min-width:760px){.nav-links{display:flex;}}
+
+  /* ===================== HERO ===================== */
+  .hero{padding-top:clamp(48px,7vw,80px);}
+  .hero-inner{
+    max-width:1080px;margin:0 auto;
+    display:grid;gap:44px;grid-template-columns:1fr;align-items:center;
+  }
+  @media(min-width:840px){.hero-inner{grid-template-columns:1.15fr .85fr;}}
+  .hero h1{font-size:clamp(2.1rem,5vw,3.3rem);}
+  .hero-sub{max-width:48ch;color:var(--ink-soft);font-size:1.05rem;}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;}
+
+  /* --- signature: swinging parcel tag --- */
+  .tag-stage{display:flex;justify-content:center;}
+  .tag-wrap{
+    position:relative;transform-origin:top center;
+    animation:sway 4.5s ease-in-out infinite alternate;
+  }
+  @keyframes sway{from{transform:rotate(-4deg);}to{transform:rotate(4deg);}}
+  @media(prefers-reduced-motion:reduce){.tag-wrap{animation:none;transform:rotate(-2deg);}}
+  .string{width:2px;height:56px;background:var(--twine);margin:0 auto;}
+  .tag{
+    position:relative;width:clamp(200px,26vw,240px);
+    background:var(--card);border:2px solid var(--ink);
+    border-radius:4px 4px 30px 30px;
+    padding:26px 20px 30px;text-align:center;
+    box-shadow:var(--shadow);
+  }
+  .tag::before{
+    content:'';position:absolute;top:-10px;left:50%;transform:translateX(-50%);
+    width:15px;height:15px;border-radius:50%;
+    background:var(--paper);border:2px solid var(--ink);
+  }
+  .tag-stamp{
+    position:absolute;top:-14px;right:-14px;
+    width:56px;height:56px;border-radius:50%;
+    border:2px dashed var(--stamp-red);
+    display:flex;align-items:center;justify-content:center;
+    transform:rotate(14deg);
+    font-family:'Special Elite',monospace;font-size:.6rem;
+    color:var(--stamp-red);text-transform:uppercase;letter-spacing:.03em;
+    line-height:1.15;padding:4px;
+  }
+  .tag-eyebrow{font-family:'Special Elite',monospace;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:.5em;}
+  .tag-name{font-size:1.5rem;margin:0 0 .35em;}
+  .tag-loc{font-family:'Special Elite',monospace;font-size:.82rem;color:var(--ink);margin:0;}
+  .tag-radius{font-family:'Special Elite',monospace;font-size:.72rem;color:var(--stamp-red);margin:.4em 0 0;}
+
+  /* ---- trust strip ---- */
+  .trust{
+    display:flex;flex-wrap:wrap;gap:14px;justify-content:center;
+    margin-top:clamp(40px,6vw,64px);
+  }
+  .trust-item{
+    display:flex;align-items:center;gap:8px;
+    background:var(--card);border:2px solid var(--ink);border-radius:999px;
+    padding:.5em 1.1em;font-family:'Special Elite',monospace;font-size:.72rem;
+    text-transform:uppercase;letter-spacing:.04em;
+  }
+  .trust-item .dot{width:7px;height:7px;border-radius:50%;background:var(--leaf);flex:none;}
+
+  /* ===================== SECTION DIVIDER (twine) ===================== */
+  .twine-divider{
+    height:0;border-top:2px dashed var(--twine);opacity:.55;max-width:1080px;margin:0 auto;
+  }
+
+  /* ===================== MENU ===================== */
+  .menu h2{font-size:clamp(1.7rem,3.4vw,2.3rem);}
+  .tickets-grid{display:grid;gap:30px 26px;grid-template-columns:1fr;margin:30px 0 30px;}
+  @media(min-width:700px){.tickets-grid{grid-template-columns:1fr 1fr;}}
+
+  .ticket{
+    position:relative;background:var(--card);
+    border:2px solid var(--ink);border-radius:3px;
+    padding:26px 24px 20px;box-shadow:var(--shadow);
+  }
+  .ticket::before{
+    content:'';position:absolute;top:-9px;left:50%;transform:translateX(-50%);
+    width:14px;height:14px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);
+  }
+  .tilt-l{transform:rotate(-1.1deg);}
+  .tilt-r{transform:rotate(.9deg);}
+
+  .ticket-head{display:flex;align-items:center;gap:9px;margin-bottom:4px;}
+  .mark{width:14px;height:14px;border:2px solid var(--leaf);padding:2px;border-radius:2px;flex:none;}
+  .mark::after{content:'';display:block;width:100%;height:100%;border-radius:50%;background:var(--leaf);}
+  .mark.nonveg{border-color:var(--stamp-red);}
+  .mark.nonveg::after{background:var(--stamp-red);}
+  .ticket h3{font-size:1.15rem;margin:0;}
+  .ticket .price-big{font-family:'Rozha One',serif;font-size:2rem;margin:.15em 0 .3em;}
+  .ticket .desc{font-size:.9rem;color:var(--ink-soft);margin:0;}
+
+  .extras{margin-top:6px;}
+  .ticket-row{
+    display:flex;align-items:baseline;gap:8px;padding:10px 0;
+    border-bottom:1px solid rgba(42,29,17,.12);
+    font-family:'Special Elite',monospace;font-size:.9rem;
+  }
+  .ticket-row:last-child{border-bottom:none;}
+  .ticket-row .dots{flex:1;border-bottom:2px dotted var(--ink-soft);opacity:.45;transform:translateY(-5px);}
+  .ticket-row .amt{font-weight:700;white-space:nowrap;}
+  .ticket-row small{display:block;font-family:'Mukta',sans-serif;color:var(--ink-soft);font-size:.78rem;margin-top:2px;}
+
+  /* ===================== ORDER / TIMING ===================== */
+  .order-sec{background:var(--paper-deep);}
+  .order-sec h2{font-size:clamp(1.7rem,3.4vw,2.3rem);}
+  .timeline{display:grid;gap:16px;grid-template-columns:1fr;margin:30px 0 40px;}
+  @media(min-width:760px){.timeline{grid-template-columns:repeat(3,1fr);}}
+  .tl-card{background:var(--card);border:2px solid var(--ink);border-radius:4px;padding:20px 20px 18px;}
+  .tl-card .tag-num{font-family:'Special Elite',monospace;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--stamp-red);display:block;margin-bottom:.6em;}
+  .tl-card .time{font-family:'Rozha One',serif;font-size:1.35rem;margin:0 0 .3em;}
+  .tl-card p{color:var(--ink-soft);font-size:.88rem;margin:0;}
+
+  .radius-box{
+    display:grid;gap:32px;grid-template-columns:1fr;align-items:center;
+    background:var(--card);border:2px solid var(--ink);border-radius:6px;
+    padding:clamp(24px,4vw,38px);
+  }
+  @media(min-width:760px){.radius-box{grid-template-columns:auto 1fr;}}
+  .radius-copy h3{font-size:1.25rem;margin:0 0 .4em;}
+  .radius-copy p{color:var(--ink-soft);max-width:46ch;}
+
+  /* ===================== FOOTER / CTA ===================== */
+  .footer{background:var(--ink);color:var(--paper);text-align:center;}
+  .footer h2{color:var(--paper);font-size:clamp(1.8rem,4vw,2.5rem);}
+  .footer p{color:rgba(239,227,198,.72);max-width:44ch;margin:0 auto 1.2em;}
+  .footer .btn{border-color:var(--paper);color:var(--paper);}
+  .footer .btn-solid{background:var(--stamp-red);border-color:var(--stamp-red);color:var(--card);}
+  .fine-print{margin-top:34px;font-family:'Special Elite',monospace;font-size:.7rem;color:rgba(239,227,198,.4);}
+
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <!-- ===================== NAV ===================== -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top"><span class="brand-dot"></span>Naadan Pothichoru</a>
+      <nav class="nav-links">
+        <a href="#menu">Menu</a>
+        <a href="#order">Delivery</a>
+      </nav>
+      <a class="btn btn-solid" href="https://wa.me/919947424572?text=Hi!%20I%27d%20like%20to%20order%20a%20pothichoru" target="_blank" rel="noopener">Order</a>
+    </div>
+  </header>
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero" id="top">
+    <div class="wrap hero-inner">
+      <div>
+        <p class="eyebrow">Kozhichena · Kerala</p>
+        <h1>Home-cooked in Kozhichena.<br>Packed. Delivered.</h1>
+        <p class="hero-sub">Fresh matta rice, curries and a mother's touch — cooked to order and delivered warm, straight from a home kitchen. Anywhere within 10&nbsp;km of Kozhichena.</p>
+        <div class="hero-actions">
+          <a class="btn btn-solid" href="https://wa.me/919947424572?text=Hi!%20I%27d%20like%20to%20order%20a%20pothichoru" target="_blank" rel="noopener">Order on WhatsApp</a>
+          <a class="btn" href="#menu">See the Menu</a>
+        </div>
+      </div>
+      <div class="tag-stage" aria-hidden="true">
+        <div class="tag-wrap">
+          <div class="string"></div>
+          <div class="tag">
+            <div class="tag-stamp">Fresh<br>Daily</div>
+            <p class="tag-eyebrow">Home Kitchen</p>
+            <h3 class="tag-name">Naadan<br>Pothichoru</h3>
+            <p class="tag-loc">Kozhichena, Kerala</p>
+            <p class="tag-radius">10 KM Delivery</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="trust wrap">
+      <div class="trust-item"><span class="dot"></span>Home-Cooked</div>
+      <div class="trust-item"><span class="dot"></span>Made Fresh Daily</div>
+      <div class="trust-item"><span class="dot"></span>Kozhichena, Kerala</div>
+    </div>
+  </section>
+
+  <div class="twine-divider"></div>
+
+  <!-- ===================== MENU ===================== -->
+  <section class="menu" id="menu">
+    <div class="wrap">
+      <span class="eyebrow">The Menu</span>
+      <h2>Two ways to eat well.</h2>
+
+      <div class="tickets-grid">
+        <div class="ticket tilt-l">
+          <div class="ticket-head"><span class="mark"></span><h3>Veg Pothichoru</h3></div>
+          <p class="price-big">₹50</p>
+          <p class="desc">Matta rice, thoran, curry and pickle.</p>
+        </div>
+        <div class="ticket tilt-r">
+          <div class="ticket-head"><span class="mark nonveg"></span><h3>Non-Veg Pothichoru</h3></div>
+          <p class="price-big">₹100</p>
+          <p class="desc">Everything in the veg pack, plus fish or chicken.</p>
+        </div>
+      </div>
+
+      <div class="ticket extras">
+        <span class="eyebrow" style="margin-bottom:.4em;">Add Extra</span>
+        <div class="ticket-row"><span>Extra fish</span><span class="dots"></span><span class="amt">₹50</span></div>
+        <div class="ticket-row"><span>Extra chicken piece</span><span class="dots"></span><span class="amt">₹100</span></div>
+        <div class="ticket-row"><span>Pulli Inji — 1 kg<small>Tangy ginger pickle</small></span><span class="dots"></span><span class="amt">₹300</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ORDER / TIMING ===================== -->
+  <section class="order-sec" id="order">
+    <div class="wrap">
+      <span class="eyebrow">How It Works</span>
+      <h2>From Kozhichena to your door.</h2>
+
+      <div class="timeline">
+        <div class="tl-card">
+          <span class="tag-num">Step 1</span>
+          <p class="time">7:00 – 9:00 AM</p>
+          <p>Place your order for the day. Orders taken only in this window.</p>
+        </div>
+        <div class="tl-card">
+          <span class="tag-num">Step 2</span>
+          <p class="time">Cooked to order</p>
+          <p>Your pothichoru is made fresh and packed warm.</p>
+        </div>
+        <div class="tl-card">
+          <span class="tag-num">Step 3</span>
+          <p class="time">12:00 – 2:00 PM</p>
+          <p>Delivered within our 10&nbsp;km zone.</p>
+        </div>
+      </div>
+
+      <div class="radius-box">
+        <div id="map" style="width: 180px; height: 180px; flex: none; border: 2px solid var(--ink); border-radius: 50%; z-index: 1;"></div>
+        <div class="radius-copy">
+          <h3>Delivery within 10 km of Kozhichena</h3>
+          <p>Most orders come straight to your door. If your spot is a little tricky to reach, we'll drop it at a convenient point within the same 10&nbsp;km zone for you to collect. Outside 10&nbsp;km, you're welcome to pick up directly from us.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FOOTER / CTA ===================== -->
+  <footer class="footer" id="contact">
+    <div class="wrap">
+      <span class="eyebrow" style="color:var(--twine);">Hungry Yet?</span>
+      <h2>Order your pothichoru today.</h2>
+      <p>Message us on WhatsApp between 7 and 9 AM to place your order for same-day delivery.</p>
+      <a class="btn btn-solid" href="https://wa.me/919947424572?text=Hi!%20I%27d%20like%20to%20order%20a%20pothichoru" target="_blank" rel="noopener">Message us on WhatsApp</a>
+      <p class="fine-print">"Naadan Pothichoru" is a placeholder name — swap it for the real one whenever it's decided.</p>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      // Initialize the map
+      var map = L.map('map', {
+        zoomControl: false, // hide zoom controls for a cleaner look
+        scrollWheelZoom: false,
+        dragging: false,
+        doubleClickZoom: false
+      }).setView([10.9998, 75.9544], 10); // Kozhichena coords and appropriate zoom level
+
+      // Set up the OSM layer
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        maxZoom: 19
+      }).addTo(map);
+
+      // Add a marker at Kozhichena
+      L.marker([10.9998, 75.9544]).addTo(map)
+        .bindPopup("<b>Kozhichena</b><br>Our Kitchen")
+        .openPopup();
+
+      // Add a 10km radius circle
+      L.circle([10.9998, 75.9544], {
+        color: '#AC3226',
+        fillColor: '#AC3226',
+        fillOpacity: 0.1,
+        weight: 1.5,
+        dashArray: '5, 6',
+        radius: 10000 // 10km in meters
+      }).addTo(map);
+    });
+  </script>
+</body>
+</html>
